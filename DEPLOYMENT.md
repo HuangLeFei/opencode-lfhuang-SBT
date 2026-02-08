@@ -32,16 +32,19 @@ ETHERSCAN_API_KEY=your_etherscan_api_key_here
 ## 🚀 部署步骤
 
 ### 1. 编译合约
+
 ```bash
 npx hardhat compile
 ```
 
 ### 2. 部署到Sepolia测试网
+
 ```bash
 npx hardhat run scripts/deploy.js --network sepolia
 ```
 
 ### 3. 验证合约（可选）
+
 ```bash
 npx hardhat verify --network sepolia YOUR_CONTRACT_ADDRESS
 ```
@@ -51,6 +54,7 @@ npx hardhat verify --network sepolia YOUR_CONTRACT_ADDRESS
 SBT合约位于：`contracts/SBT.sol`
 
 主要功能：
+
 - `mint(name, description, image)`: 铸造SBT
 - `hasSBT(address)`: 检查地址是否拥有SBT
 - `getSBT(address)`: 获取地址的SBT信息
@@ -61,7 +65,7 @@ SBT合约位于：`contracts/SBT.sol`
 部署成功后，更新 `src/utils/contract.js` 中的合约地址：
 
 ```javascript
-export const SBT_CONTRACT_ADDRESS = "0x..." // 你的合约地址
+export const SBT_CONTRACT_ADDRESS = "0x..."; // 你的合约地址
 ```
 
 ## 🌐 获取测试ETH
@@ -80,6 +84,7 @@ export const SBT_CONTRACT_ADDRESS = "0x..." // 你的合约地址
 ## 📞 技术支持
 
 如果部署遇到问题，可以：
+
 1. 检查网络连接和RPC配置
 2. 确认账户有足够的ETH
 3. 查看Hardhat日志输出

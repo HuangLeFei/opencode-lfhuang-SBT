@@ -1,65 +1,107 @@
-import { useState, useEffect } from 'react'
-import { useSBT } from '../hooks/useSBT'
-import { Sparkles, User, FileText, Image, Loader2, CheckCircle, AlertCircle } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useSBT } from "../hooks/useSBT";
+import { useWallet } from "../hooks/useWallet";
+import { useContractAddress } from "../hooks/useContractAddress";
+import {
+  Sparkles,
+  User,
+  FileText,
+  Image,
+  Loader2,
+  CheckCircle,
+  AlertCircle,
+} from "lucide-react";
 
 const SBTMint = ({ connectedAddress }) => {
+  const { wallet } = useWallet();
+  const { getContractAddress } = useContractAddress();
   const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    image: ''
-  })
-  
-  const [hasExistingSBT, setHasExistingSBT] = useState(false)
-  const [mintResult, setMintResult] = useState(null)
-  const [showSuccess, setShowSuccess] = useState(false)
-  
-  const { mintSBT, hasSBT, isLoading, error } = useSBT()
+    name: "",
+    description: "",
+    image: "",
+  });
+
+  const [hasExistingSBT, setHasExistingSBT] = useState(false);
+  const [mintResult, setMintResult] = useState(null);
+  const [showSuccess, setShowSuccess] = useState(false);
+
+  const { mintSBT, hasSBT, isLoading, error } = useSBT();
+
+  const hasSBTRef = useRef(hasSBT);
+  hasSBTRef.current = hasSBT;
+  const getContractAddressRef = useRef(getContractAddress);
+  getContractAddressRef.current = getContractAddress;
+  const prevShowSuccess = useRef(showSuccess);
+
+  const checkExistingSBT = useCallback(async () => {
+    console.log("=== SBTMint: 检查SBT状态 ===");
+    console.log("连接地址:", connectedAddress);
+    console.log("钱包签名者:", wallet.signer ? "已连接" : "未连接");
+    console.log("合约地址:", getContractAddressRef.current());
+
+    if (connectedAddress && wallet.signer) {
+      const contractAddress = getContractAddressRef.current();
+      const hasSBTResult = await hasSBTRef.current(connectedAddress, wallet.signer, contractAddress);
+      console.log("hasSBT检查结果:", hasSBTResult);
+      setHasExistingSBT(hasSBTResult);
+    } else {
+      console.log("跳过检查: 缺少连接地址或签名者");
+    }
+  }, [connectedAddress, wallet.signer]);
 
   useEffect(() => {
-    checkExistingSBT()
-  }, [connectedAddress])
+    checkExistingSBT();
+  }, [checkExistingSBT]);
 
-  const checkExistingSBT = async () => {
-    if (connectedAddress) {
-      const hasSBT = await hasSBT(connectedAddress)
-      setHasExistingSBT(hasSBT)
+  useEffect(() => {
+    if (prevShowSuccess.current === true && showSuccess === false) {
+      checkExistingSBT();
     }
-  }
+    prevShowSuccess.current = showSuccess;
+  }, [showSuccess, checkExistingSBT]);
 
   const handleInputChange = (e) => {
-    const { name, value } = e.target
-    setFormData(prev => ({
+    const { name, value } = e.target;
+    setFormData((prev) => ({
       ...prev,
-      [name]: value
-    }))
-  }
+      [name]: value,
+    }));
+  };
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    
+    e.preventDefault();
+
     if (!formData.name.trim() || !formData.description.trim()) {
-      return
+      return;
     }
 
     try {
+      if (!wallet.signer || !wallet.provider) {
+        throw new Error("钱包未连接");
+      }
+
+      const contractAddress = getContractAddressRef.current();
       const result = await mintSBT(
         formData.name,
         formData.description,
-        formData.image || ''
-      )
-      
+        formData.image || "",
+        wallet.signer,
+        wallet.provider,
+        contractAddress,
+      );
+
       if (result.success) {
-        setMintResult(result)
-        setShowSuccess(true)
-        setHasExistingSBT(true)
-        setFormData({ name: '', description: '', image: '' })
+        setMintResult(result);
+        setShowSuccess(true);
+        setHasExistingSBT(true);
+        setFormData({ name: "", description: "", image: "" });
       }
     } catch (err) {
-      console.error('铸造失败:', err)
+      console.error("铸造失败:", err);
     }
-  }
+  };
 
-  const isFormValid = formData.name.trim() && formData.description.trim()
+  const isFormValid = formData.name.trim() && formData.description.trim();
 
   if (hasExistingSBT && !showSuccess) {
     return (
@@ -68,21 +110,21 @@ const SBTMint = ({ connectedAddress }) => {
           <div className="mx-auto w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mb-6">
             <AlertCircle className="w-8 h-8 text-yellow-600" />
           </div>
-          
+
           <h2 className="text-2xl font-bold text-gray-900 mb-4">
             您已经拥有SBT
           </h2>
-          
+
           <p className="text-gray-600 mb-6">
             每个地址只能铸造一个SBT。请前往查看页面查看您的SBT。
           </p>
-          
+
           <p className="text-sm text-gray-500">
             地址：{connectedAddress.slice(0, 6)}...{connectedAddress.slice(-4)}
           </p>
         </div>
       </div>
-    )
+    );
   }
 
   if (showSuccess && mintResult) {
@@ -92,34 +134,31 @@ const SBTMint = ({ connectedAddress }) => {
           <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-6">
             <CheckCircle className="w-8 h-8 text-green-600" />
           </div>
-          
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">
-            铸造成功！
-          </h2>
-          
-          <p className="text-gray-600 mb-4">
-            您的SBT已成功铸造到区块链上。
-          </p>
-          
+
+          <h2 className="text-2xl font-bold text-gray-900 mb-4">铸造成功！</h2>
+
+          <p className="text-gray-600 mb-4">您的SBT已成功铸造到区块链上。</p>
+
           <div className="bg-gray-50 rounded-lg p-4 mb-6">
             <p className="text-sm font-medium text-gray-900 mb-2">交易详情</p>
             <p className="text-xs text-gray-500 mb-1">
-              交易哈希：{mintResult.transactionHash.slice(0, 10)}...{mintResult.transactionHash.slice(-8)}
+              交易哈希：{mintResult.transactionHash.slice(0, 10)}...
+              {mintResult.transactionHash.slice(-8)}
             </p>
             <p className="text-xs text-gray-500">
               区块号：{mintResult.blockNumber}
             </p>
           </div>
-          
-          <button
-            onClick={() => setShowSuccess(false)}
-            className="btn-primary"
-          >
-            铸造更多
+
+          <button onClick={() => {
+            setShowSuccess(false);
+            window.location.hash = "#view";
+          }} className="btn-primary">
+            查看我的SBT
           </button>
         </div>
       </div>
-    )
+    );
   }
 
   return (
@@ -128,11 +167,9 @@ const SBTMint = ({ connectedAddress }) => {
         <div className="mx-auto w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mb-4">
           <Sparkles className="w-8 h-8 text-primary-600" />
         </div>
-        
-        <h2 className="text-3xl font-bold text-gray-900 mb-4">
-          铸造您的SBT
-        </h2>
-        
+
+        <h2 className="text-3xl font-bold text-gray-900 mb-4">铸造您的SBT</h2>
+
         <p className="text-lg text-gray-600 max-w-2xl mx-auto">
           创建属于您的灵魂绑定代币，它将成为您在区块链上的独特身份标识。
           SBT一旦铸造，将永久绑定到您的地址。
@@ -155,9 +192,7 @@ const SBTMint = ({ connectedAddress }) => {
               className="input-field"
               maxLength={50}
             />
-            <p className="text-xs text-gray-500 mt-1">
-              最多50个字符
-            </p>
+            <p className="text-xs text-gray-500 mt-1">最多50个字符</p>
           </div>
 
           <div>
@@ -174,9 +209,7 @@ const SBTMint = ({ connectedAddress }) => {
               className="input-field resize-none"
               maxLength={500}
             />
-            <p className="text-xs text-gray-500 mt-1">
-              最多500个字符
-            </p>
+            <p className="text-xs text-gray-500 mt-1">最多500个字符</p>
           </div>
 
           <div>
@@ -233,7 +266,7 @@ const SBTMint = ({ connectedAddress }) => {
         </form>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default SBTMint
+export default SBTMint;

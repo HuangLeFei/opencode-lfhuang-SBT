@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LocalStorage 测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            margin: 5px;
+            padding: 10px 15px;
+            cursor: pointer;
+        }
+        .result {
+            margin: 10px 0;
+            padding: 10px;
+            background-color: #f5f5f5;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>LocalStorage 测试</h1>
+    
+    <div class="test-section">
+        <h2>测试默认合约地址存储</h2>
+        <input type="text" id="contractAddress" placeholder="输入合约地址" value="0x041c166A94697f781214cA5325EdF1748DA7feB6">
+        <button onclick="saveDefaultAddress()">保存默认地址</button>
+        <button onclick="readDefaultAddress()">读取默认地址</button>
+        <button onclick="clearDefaultAddress()">清除默认地址</button>
+        <button onclick="clearAll()">清除所有数据</button>
+        <div class="result" id="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>当前 LocalStorage 数据</h2>
+        <button onclick="showAllData()">显示所有数据</button>
+        <div class="result" id="allData"></div>
+    </div>
+
+    <script>
+        const DEFAULT_CONTRACT_KEY = "sbt_default_contract_address";
+        
+        function log(message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML += '<p>' + message + '</p>';
+            console.log(message);
+        }
+        
+        function saveDefaultAddress() {
+            const address = document.getElementById('contractAddress').value;
+            if (address) {
+                localStorage.setItem(DEFAULT_CONTRACT_KEY, address);
+                log('保存默认地址: ' + address);
+                log('从 localStorage 读取: ' + localStorage.getItem(DEFAULT_CONTRACT_KEY));
+            } else {
+                log('请输入合约地址');
+            }
+        }
+        
+        function readDefaultAddress() {
+            const address = localStorage.getItem(DEFAULT_CONTRACT_KEY);
+            if (address) {
+                log('读取默认地址: ' + address);
+            } else {
+                log('默认地址未设置');
+            }
+        }
+        
+        function clearDefaultAddress() {
+            localStorage.removeItem(DEFAULT_CONTRACT_KEY);
+            log('清除默认地址');
+            log('从 localStorage 读取: ' + localStorage.getItem(DEFAULT_CONTRACT_KEY));
+        }
+        
+        function clearAll() {
+            localStorage.clear();
+            log('清除所有 localStorage 数据');
+        }
+        
+        function showAllData() {
+            const allDataDiv = document.getElementById('allData');
+            allDataDiv.innerHTML = '<h3>LocalStorage 数据:</h3>';
+            
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                const value = localStorage.getItem(key);
+                allDataDiv.innerHTML += '<p><strong>' + key + '</strong>: ' + value + '</p>';
+            }
+            
+            if (localStorage.length === 0) {
+                allDataDiv.innerHTML += '<p>LocalStorage 为空</p>';
+            }
+        }
+        
+        // 初始显示
+        log('页面加载完成，测试 localStorage 功能');
+        readDefaultAddress();
+    </script>
+</body>
+</html>

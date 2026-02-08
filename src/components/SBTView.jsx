@@ -1,57 +1,95 @@
-import { useState, useEffect } from 'react'
-import { useSBT } from '../hooks/useSBT'
-import { Eye, Calendar, Hash, ExternalLink, User, Image as ImageIcon, AlertCircle } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useSBT } from "../hooks/useSBT";
+import { useWallet } from "../hooks/useWallet";
+import { useContractAddress } from "../hooks/useContractAddress";
+import {
+  Eye,
+  Calendar,
+  Hash,
+  ExternalLink,
+  User,
+  Image as ImageIcon,
+  AlertCircle,
+} from "lucide-react";
 
 const SBTView = ({ connectedAddress }) => {
-  const [sbt, setSbt] = useState(null)
-  const [loading, setLoading] = useState(true)
-  
-  const { hasSBT, getSBT } = useSBT()
+  const { wallet } = useWallet();
+  const { getContractAddress } = useContractAddress();
+  const [sbt, setSbt] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchSBT()
-  }, [connectedAddress])
+  const { hasSBT, getSBT } = useSBT();
 
-  const fetchSBT = async () => {
-    setLoading(true)
-    
+  const hasSBTRef = useRef(hasSBT);
+  const getSBTRef = useRef(getSBT);
+  const getContractAddressRef = useRef(getContractAddress);
+  hasSBTRef.current = hasSBT;
+  getSBTRef.current = getSBT;
+  getContractAddressRef.current = getContractAddress;
+
+  const fetchSBT = useCallback(async () => {
+    console.log("=== SBTView: 获取SBT信息 ===");
+    console.log("连接地址:", connectedAddress);
+    console.log("钱包签名者:", wallet.signer ? "已连接" : "未连接");
+    console.log("合约地址:", getContractAddressRef.current());
+
+    setLoading(true);
+
     try {
-      const hasToken = await hasSBT(connectedAddress)
+      const contractAddress = getContractAddressRef.current();
+      const hasToken = await hasSBTRef.current(connectedAddress, wallet.signer, contractAddress);
+      console.log("hasSBT检查结果:", hasToken);
+
       if (hasToken) {
-        const sbtData = await getSBT(connectedAddress)
-        setSbt(sbtData)
+        const sbtData = await getSBTRef.current(connectedAddress, wallet.signer, contractAddress);
+        console.log("获取SBT数据成功:", sbtData);
+        console.log("SBT详细信息:");
+        console.log("- name:", sbtData?.name);
+        console.log("- description:", sbtData?.description);
+        console.log("- image:", sbtData?.image);
+        console.log("- tokenId:", sbtData?.tokenId);
+        console.log("- owner:", sbtData?.owner);
+        console.log("- mintedAt:", sbtData?.mintedAt);
+        console.log("- mintedAt (原始值):", sbtData?.mintedAt);
+        console.log("- mintedAt (日期):", new Date(sbtData?.mintedAt * 1000).toLocaleString());
+        setSbt(sbtData);
+      } else {
+        console.log("该地址没有SBT");
       }
     } catch (error) {
-      console.error('获取SBT失败:', error)
+      console.error("获取SBT失败:", error);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  }, [connectedAddress, wallet.signer]);
+
+  useEffect(() => {
+    fetchSBT();
+  }, [fetchSBT]);
 
   const formatAddress = (address) => {
-    if (!address) return ''
-    return `${address.slice(0, 6)}...${address.slice(-4)}`
-  }
+    if (!address) return "";
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  };
 
   const formatDate = (timestamp) => {
-    if (!timestamp) return '未知'
-    const date = new Date(timestamp * 1000)
-    return date.toLocaleDateString('zh-CN', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
+    if (!timestamp) return "未知";
+    const date = new Date(timestamp * 1000);
+    return date.toLocaleDateString("zh-CN", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
 
   const openInExplorer = (type, value) => {
-    const baseUrl = 'https://etherscan.io'
-    const url = type === 'token' 
-      ? `${baseUrl}/token/${value}`
-      : `${baseUrl}/tx/${value}`
-    window.open(url, '_blank')
-  }
+    const baseUrl = "https://etherscan.io";
+    const url =
+      type === "token" ? `${baseUrl}/token/${value}` : `${baseUrl}/tx/${value}`;
+    window.open(url, "_blank");
+  };
 
   if (loading) {
     return (
@@ -61,7 +99,7 @@ const SBTView = ({ connectedAddress }) => {
           <span className="ml-3 text-gray-600">加载中...</span>
         </div>
       </div>
-    )
+    );
   }
 
   if (!sbt) {
@@ -71,39 +109,33 @@ const SBTView = ({ connectedAddress }) => {
           <div className="mx-auto w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-6">
             <AlertCircle className="w-8 h-8 text-gray-400" />
           </div>
-          
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">
-            未找到SBT
-          </h2>
-          
+
+          <h2 className="text-2xl font-bold text-gray-900 mb-4">未找到SBT</h2>
+
           <p className="text-gray-600 mb-6">
             该地址还没有铸造SBT。请前往铸造页面创建您的第一个SBT。
           </p>
-          
+
           <p className="text-sm text-gray-500 mb-6">
             地址：{formatAddress(connectedAddress)}
           </p>
-          
+
           <button
-            onClick={() => window.location.hash = '#mint'}
+            onClick={() => (window.location.hash = "#mint")}
             className="btn-primary"
           >
             前往铸造
           </button>
         </div>
       </div>
-    )
+    );
   }
 
   return (
     <div className="space-y-6">
       <div className="text-center mb-8">
-        <h2 className="text-3xl font-bold text-gray-900 mb-4">
-          我的SBT
-        </h2>
-        <p className="text-lg text-gray-600">
-          查看和管理您的灵魂绑定代币
-        </p>
+        <h2 className="text-3xl font-bold text-gray-900 mb-4">我的SBT</h2>
+        <p className="text-lg text-gray-600">查看和管理您的灵魂绑定代币</p>
       </div>
 
       <div className="card overflow-hidden">
@@ -130,11 +162,14 @@ const SBTView = ({ connectedAddress }) => {
                   alt={sbt.name}
                   className="w-full h-full object-cover"
                   onError={(e) => {
-                    e.target.style.display = 'none'
-                    e.target.nextSibling.style.display = 'flex'
+                    e.target.style.display = "none";
+                    e.target.nextSibling.style.display = "flex";
                   }}
                 />
-                <div className="w-full h-full items-center justify-center" style={{display: 'none'}}>
+                <div
+                  className="w-full h-full items-center justify-center"
+                  style={{ display: "none" }}
+                >
                   <ImageIcon className="w-12 h-12 text-gray-400" />
                 </div>
               </div>
@@ -144,7 +179,13 @@ const SBTView = ({ connectedAddress }) => {
           <div className="space-y-4">
             <div>
               <h4 className="text-sm font-medium text-gray-500 mb-2">描述</h4>
-              <p className="text-gray-900">{sbt.description}</p>
+              <div className="text-gray-900 whitespace-pre-wrap leading-relaxed">
+                {sbt.description.split('\n').map((line, index) => (
+                  <p key={index} className={index > 0 ? "mt-2" : ""}>
+                    {line}
+                  </p>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-gray-200">
@@ -153,7 +194,9 @@ const SBTView = ({ connectedAddress }) => {
                   <Hash className="w-4 h-4" />
                   <span>Token ID</span>
                 </div>
-                <p className="text-lg font-mono text-gray-900">#{sbt.tokenId}</p>
+                <p className="text-lg font-mono text-gray-900">
+                  #{sbt.tokenId}
+                </p>
               </div>
 
               <div>
@@ -162,9 +205,11 @@ const SBTView = ({ connectedAddress }) => {
                   <span>所有者</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <p className="text-lg font-mono text-gray-900">{formatAddress(sbt.owner)}</p>
+                  <p className="text-lg font-mono text-gray-900">
+                    {formatAddress(sbt.owner)}
+                  </p>
                   <button
-                    onClick={() => openInExplorer('address', sbt.owner)}
+                    onClick={() => openInExplorer("address", sbt.owner)}
                     className="text-primary-600 hover:text-primary-700"
                   >
                     <ExternalLink className="w-4 h-4" />
@@ -186,7 +231,7 @@ const SBTView = ({ connectedAddress }) => {
                   <span>区块链浏览器</span>
                 </div>
                 <button
-                  onClick={() => openInExplorer('token', 'CONTRACT_ADDRESS')}
+                  onClick={() => openInExplorer("token", "CONTRACT_ADDRESS")}
                   className="text-primary-600 hover:text-primary-700 text-sm font-medium"
                 >
                   在Etherscan上查看
@@ -207,7 +252,7 @@ const SBTView = ({ connectedAddress }) => {
         </div>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default SBTView
+export default SBTView;

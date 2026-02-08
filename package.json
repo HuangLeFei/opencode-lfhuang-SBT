@@ -17,6 +17,7 @@
     "verify": "hardhat verify"
   },
   "dependencies": {
+    "@openzeppelin/contracts": "^5.4.0",
     "@tanstack/react-query": "^4.43.0",
     "@wagmi/connectors": "^2.7.0",
     "@wagmi/core": "^1.4.13",

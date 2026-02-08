@@ -1,3 +1,3 @@
 export const cn = (...inputs) => {
-  return inputs.filter(Boolean).join(' ')
-}
+  return inputs.filter(Boolean).join(" ");
+};
